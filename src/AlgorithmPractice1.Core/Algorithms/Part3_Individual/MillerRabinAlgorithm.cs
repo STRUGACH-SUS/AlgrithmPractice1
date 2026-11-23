@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Security.Cryptography;
 using AlgorithmPractice1.Core.Abstractions;
 using AlgorithmPractice1.Core.Models;
 
@@ -38,7 +37,11 @@ public sealed class MillerRabinAlgorithm : AlgorithmBase<MillerRabinInput, bool>
 
         int bits = Math.Max(8, n);
         byte[] bytes = new byte[(bits + 7) / 8 + 1];
-        RandomNumberGenerator.Fill(bytes);
+
+        // Детерминированный вход: при одном и том же n каждый прогон проверяет
+        // одно и то же число (иначе случайный вход добавляет разброс времени).
+        var rng = new Random(42 + bits);
+        rng.NextBytes(bytes);
         bytes[^1] = 0;
 
         var num = BigInteger.Abs(new BigInteger(bytes));

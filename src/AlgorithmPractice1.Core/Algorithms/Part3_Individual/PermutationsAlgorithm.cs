@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using AlgorithmPractice1.Core.Abstractions;
 using AlgorithmPractice1.Core.CallTree;
 using AlgorithmPractice1.Core.Models;
@@ -34,6 +35,9 @@ public sealed class PermutationsAlgorithm : AlgorithmBase<int[], long>
         return array;
     }
     
+    // Tier-0 -> Tier-1 компиляция иначе попадает в середину серии замеров
+    // (скачок ~3x на n=9) и полностью искажает кривую n!.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public override long ExecuteTyped(int[] input, MeasurementContext? context)
     {
         if (input.Length == 0) return 0;
@@ -46,6 +50,7 @@ public sealed class PermutationsAlgorithm : AlgorithmBase<int[], long>
         return Permute(input, 0, context);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private long Permute(int[] input, int start, MeasurementContext? context)
     {
         if (start == input.Length - 1)
@@ -74,6 +79,7 @@ public sealed class PermutationsAlgorithm : AlgorithmBase<int[], long>
         return count;
     }
     
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void Swap<T>(T[] a, int i, int j)
     {
         if (i == j) return;

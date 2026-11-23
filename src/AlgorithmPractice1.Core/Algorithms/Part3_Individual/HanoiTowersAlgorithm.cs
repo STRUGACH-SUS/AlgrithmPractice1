@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using AlgorithmPractice1.Core.Abstractions;
 using AlgorithmPractice1.Core.CallTree;
 using AlgorithmPractice1.Core.Models;
@@ -29,12 +30,15 @@ public sealed class HanoiTowersAlgorithm : AlgorithmBase<int, long>
 
     public override int GenerateTypedInput(int n, ExperimentConfig config) => n;
 
+    // Отключаем tiered-компиляцию, чтобы разогрев JIT не искажал кривую 2^n.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public override long ExecuteTyped(int input, MeasurementContext? context)
     {
         if (input <= 0) return 0;
         return SolveHanoi(input, "A", "C", "B", context);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private long SolveHanoi(int n, string fromRod, string toRod, string auxRod, MeasurementContext? context)
     {
         if (n <= 0) return 0;
