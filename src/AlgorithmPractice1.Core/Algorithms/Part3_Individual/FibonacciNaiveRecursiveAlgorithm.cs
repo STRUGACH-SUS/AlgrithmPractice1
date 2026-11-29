@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using AlgorithmPractice1.Core.Abstractions;
 using AlgorithmPractice1.Core.CallTree;
 using AlgorithmPractice1.Core.Models;
@@ -28,11 +29,15 @@ public sealed class FibonacciNaiveRecursiveAlgorithm : AlgorithmBase<int, long>
 
     public override int GenerateTypedInput(int n, ExperimentConfig config) => n;
 
+    // Отключаем tiered-компиляцию: иначе глубокие прогоны ускоряются
+    // прямо посреди серии замеров.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public override long ExecuteTyped(int input, MeasurementContext? context)
     {
         return Fib(input, context);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private long Fib(int n, MeasurementContext? ctx)
     {
         ctx?.IncrementSteps();

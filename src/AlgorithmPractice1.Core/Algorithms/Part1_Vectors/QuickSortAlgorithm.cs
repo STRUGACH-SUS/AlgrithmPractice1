@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using AlgorithmPractice1.Core.Abstractions;
 using AlgorithmPractice1.Core.CallTree;
 using AlgorithmPractice1.Core.Models;
@@ -35,6 +36,9 @@ public sealed class QuickSortAlgorithm : AlgorithmBase<int[], int[]>
         return array;
     }
 
+    // Tier-0 -> Tier-1 компиляция иначе попадает в середину серии замеров:
+    // первые точки оказываются в 2-3 раза медленнее, и МНК даёт ложный наклон.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public override int[] ExecuteTyped(int[] input, MeasurementContext? context)
     {
         if (input.Length > 1)
@@ -44,6 +48,7 @@ public sealed class QuickSortAlgorithm : AlgorithmBase<int[], int[]>
         return input;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void Sort(int[] a, int left, int right)
     {
         if (left >= right) return;

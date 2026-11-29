@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using AlgorithmPractice1.Core.Abstractions;
 using AlgorithmPractice1.Core.CallTree;
 using AlgorithmPractice1.Core.Models;
@@ -9,8 +10,7 @@ namespace AlgorithmPractice1.Core.Algorithms.Part3_Individual;
 /// </summary>
 public sealed class RTreeSearchAlgorithm : AlgorithmBase<RTreeSearchInput, int>
 {
-    private RTree? _prebuiltTree;
-    private int _lastN = -1;
+    private readonly Dictionary<int, RTreeSearchInput> _inputCache = new();
 
     public override string Id => "RTreeSearch";
     public override string DisplayName => "R-дерево (пространственный поиск)";
@@ -19,7 +19,7 @@ public sealed class RTreeSearchAlgorithm : AlgorithmBase<RTreeSearchInput, int>
         "Рекурсивный обход узлов и отсечение поддеревьев, не пересекающих область запроса (O(log n)).";
     public override AlgorithmCategory Category => AlgorithmCategory.Individual;
     public override MeasurementType MeasurementType => MeasurementType.Time;
-    public override ComplexityFunctionType TheoreticalComplexity => ComplexityFunctionType.Logarithmic;
+    public override ComplexityFunctionType TheoreticalComplexity => ComplexityFunctionType.Linearithmic;
     public override bool IsRecursive => true;
 
     public override ExperimentConfig DefaultConfig => new()
@@ -31,6 +31,12 @@ public sealed class RTreeSearchAlgorithm : AlgorithmBase<RTreeSearchInput, int>
 
     public override RTreeSearchInput GenerateTypedInput(int n, ExperimentConfig config)
     {
+        // Дерево строится здесь, вне измеряемого участка: замер должен
+        // измерять только поиск. Иначе первый прогон на каждом n включал бы
+        // построение дерева, а остальные — нет, и среднее теряло бы смысл.
+        if (_inputCache.TryGetValue(n, out var cached))
+            return cached;
+
         var rnd = new Random(42 + n);
         var points = new Point[n];
         for (int i = 0; i < n; i++)
@@ -38,36 +44,33 @@ public sealed class RTreeSearchAlgorithm : AlgorithmBase<RTreeSearchInput, int>
             points[i] = new Point(rnd.NextDouble() * 1000.0, rnd.NextDouble() * 1000.0);
         }
 
+        var tree = new RTree(this);
+        foreach (var p in points)
+        {
+            tree.Insert(p);
+        }
+
         // Область поиска в центре плоскости
         var query = new Rect(250.0, 250.0, 750.0, 750.0);
-        return new RTreeSearchInput(points, query);
+        var input = new RTreeSearchInput(points, query, tree);
+        _inputCache[n] = input;
+        return input;
     }
 
     public override int ExecuteTyped(RTreeSearchInput input, MeasurementContext? context)
     {
-        // При трекинге дерева вызовов всегда создаём свежее дерево для текущего входа
-        if (CallTreeTracker.IsTracking)
-        {
-            var tree = new RTree(this);
-            foreach (var p in input.Points)
-            {
-                tree.Insert(p);
-            }
-            return tree.RangeQuery(input.Query, context);
-        }
+        var tree = input.Tree ?? BuildTree(input.Points);
+        return tree.RangeQuery(input.Query, context);
+    }
 
-        // При регулярных замерах кэшируем дерево для одинакового N
-        if (_prebuiltTree == null || input.Points.Length != _lastN)
+    private RTree BuildTree(Point[] points)
+    {
+        var tree = new RTree(this);
+        foreach (var p in points)
         {
-            _prebuiltTree = new RTree(this);
-            foreach (var p in input.Points)
-            {
-                _prebuiltTree.Insert(p);
-            }
-            _lastN = input.Points.Length;
+            tree.Insert(p);
         }
-
-        return _prebuiltTree.RangeQuery(input.Query, context);
+        return tree;
     }
 
     internal TResult TrackCallFunc<TResult>(System.Linq.Expressions.Expression<Func<TResult>> expr)
@@ -104,7 +107,7 @@ public record Rect(double MinX, double MinY, double MaxX, double MaxY)
     public override string ToString() => $"[{MinX:F0}..{MaxX:F0}, {MinY:F0}..{MaxY:F0}]";
 }
 
-public record RTreeSearchInput(Point[] Points, Rect Query);
+public record RTreeSearchInput(Point[] Points, Rect Query, RTree? Tree = null);
 
 // --- Иерархическое R-дерево ---
 
@@ -249,6 +252,9 @@ public class RTree
         return SearchNode(_root, query, ctx);
     }
 
+    // Отключаем tiered-компиляцию рекурсивного обхода: иначе первые замеры
+    // на каждом n идут в Tier-0 и время перестаёт быть стабильным.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public int SearchNode(RNode node, Rect query, MeasurementContext? ctx)
     {
         ctx?.IncrementSteps();
